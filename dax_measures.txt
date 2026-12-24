@@ -1,0 +1,106 @@
+DEFINE
+    MEASURE '_measures'[Total Calls] = COUNTROWS('Sheet1')
+    MEASURE '_measures'[Calls Answered] = CALCULATE([Total Calls], 'Sheet1'[Answered] = "Y")
+    MEASURE '_measures'[Calls Abandoned] = CALCULATE([Total Calls], 'Sheet1'[Answered] = "N")
+    MEASURE '_measures'[Abandonment Rate] = DIVIDE([Calls Abandoned], [Total Calls], 0)
+    MEASURE '_measures'[Wait Time Target] = 30
+    MEASURE '_measures'[Avg Speed of Answer] = AVERAGE('Sheet1'[Speed of answer in seconds])
+    MEASURE '_measures'[Pct Calls Within SLA] = DIVIDE(
+    CALCULATE(
+        [Total Calls],
+        FILTER(
+            'Sheet1',
+            'Sheet1'[Speed of answer in seconds]
+                <= [Wait Time Target]
+        )
+    ),
+    [Total Calls],
+    0
+)
+    MEASURE '_measures'[Wait Time Variance] = [Avg Speed of Answer] - [Wait Time Target]
+    MEASURE '_measures'[Calls Resolved] = CALCULATE([Total Calls], 'Sheet1'[Resolved] = "Y")
+    MEASURE '_measures'[Resolution Rate] = DIVIDE([Calls Resolved], [Calls Answered], 0)
+    MEASURE '_measures'[Avg Satisfaction] = AVERAGE('Sheet1'[Satisfaction rating])
+    MEASURE '_measures'[Avg Talk Duration (sec)] = AVERAGEX('Sheet1', HOUR('Sheet1'[AvgTalkDuration]) * 3600
+    + MINUTE('Sheet1'[AvgTalkDuration]) * 60
+    + SECOND('Sheet1'[AvgTalkDuration]))
+    MEASURE '_measures'[Prev Period Avg Speed] = CALCULATE(
+    [Avg Speed of Answer],
+    DATEADD('Date Table'[Date], -1, MONTH)
+)
+    MEASURE '_measures'[Speed Trend %] = DIVIDE([Avg Speed of Answer] - [Prev Period Avg Speed], [Prev Period Avg Speed], 0)
+    MEASURE '_measures'[Wait Time Status] = IF([Avg Speed of Answer] <= [Wait Time Target], "On Target", "Above Target")
+    MEASURE '_measures'[Target Abandonment rate] = 0.05
+    MEASURE '_measures'[Baseline Avg Speed of Answer] = VAR BaselineStart = CALCULATE(MIN('Date Table'[Date]), ALL('Date Table'))
+VAR BaselineEnd   = EOMONTH(BaselineStart, 0)
+RETURN
+CALCULATE(
+    [Avg Speed of Answer],
+    ALL('Date Table'),
+    'Date Table'[Date] >= BaselineStart,
+    'Date Table'[Date] <= BaselineEnd
+)
+    MEASURE '_measures'[Current Avg Speed of Answer] = VAR CurrentEnd   = CALCULATE(MAX('Date Table'[Date]), ALL('Date Table'))
+VAR CurrentStart = DATE(YEAR(CurrentEnd), MONTH(CurrentEnd), 1)
+RETURN
+CALCULATE(
+    [Avg Speed of Answer],
+    ALL('Date Table'),
+    'Date Table'[Date] >= CurrentStart,
+    'Date Table'[Date] <= CurrentEnd
+)
+    MEASURE '_measures'[Wait Time Improvement %] = DIVIDE(
+    [Baseline Avg Speed of Answer] - [Current Avg Speed of Answer],
+    [Baseline Avg Speed of Answer], 0
+)
+    MEASURE '_measures'[Baseline Abandonment Rate] = VAR BaselineStart = CALCULATE(MIN('Date Table'[Date]), ALL('Date Table'))
+VAR BaselineEnd   = EOMONTH(BaselineStart, 0)
+RETURN
+CALCULATE([Abandonment Rate], ALL('Date Table'), 'Date Table'[Date] >= BaselineStart, 'Date Table'[Date] <= BaselineEnd)
+    MEASURE '_measures'[Current Abandonment Rate] = VAR CurrentEnd   = CALCULATE(MAX('Date Table'[Date]), ALL('Date Table'))
+VAR CurrentStart = DATE(YEAR(CurrentEnd), MONTH(CurrentEnd), 1)
+RETURN
+CALCULATE([Abandonment Rate], ALL('Date Table'), 'Date Table'[Date] >= CurrentStart, 'Date Table'[Date] <= CurrentEnd)
+    MEASURE '_measures'[Highest Volume Topic] = VAR TopTopic = TOPN(1, VALUES('Sheet1'[Topic]), [Total Calls], DESC)
+RETURN CONCATENATEX(TopTopic, 'Sheet1'[Topic])
+    MEASURE '_measures'[Highest Volume Topic Calls] = VAR TopTopic = TOPN(1, VALUES('Sheet1'[Topic]), [Total Calls], DESC)
+RETURN CALCULATE([Total Calls], TopTopic)
+    MEASURE '_measures'[Lowest Resolution Topic] = VAR BottomTopic = TOPN(1, VALUES('Sheet1'[Topic]), [Resolution Rate], ASC)
+RETURN CONCATENATEX(BottomTopic, 'Sheet1'[Topic])
+    MEASURE '_measures'[Lowest Resolution Topic Rate] = VAR BottomTopic = TOPN(1, VALUES('Sheet1'[Topic]), [Resolution Rate], ASC)
+RETURN CALCULATE([Resolution Rate], BottomTopic)
+    MEASURE '_measures'[Highest Satisfaction Topic] = VAR TopSatTopic = TOPN(1, VALUES('Sheet1'[Topic]), [Avg Satisfaction], DESC)
+RETURN CONCATENATEX(TopSatTopic, 'Sheet1'[Topic])
+    MEASURE '_measures'[Highest Satisfaction Topic Value] = VAR TopSatTopic = TOPN(1, VALUES('Sheet1'[Topic]), [Avg Satisfaction], DESC)
+RETURN CALCULATE([Avg Satisfaction], TopSatTopic)
+
+EVALUATE
+    SUMMARIZECOLUMNS(
+        "Total Calls", [Total Calls],
+        "Calls Answered", [Calls Answered],
+        "Calls Abandoned", [Calls Abandoned],
+        "Abandonment Rate", [Abandonment Rate],
+        "Wait Time Target", [Wait Time Target],
+        "Avg Speed of Answer", [Avg Speed of Answer],
+        "Pct Calls Within SLA", [Pct Calls Within SLA],
+        "Wait Time Variance", [Wait Time Variance],
+        "Calls Resolved", [Calls Resolved],
+        "Resolution Rate", [Resolution Rate],
+        "Avg Satisfaction", [Avg Satisfaction],
+        "Avg Talk Duration (sec)", [Avg Talk Duration (sec)],
+        "Prev Period Avg Speed", [Prev Period Avg Speed],
+        "Speed Trend %", [Speed Trend %],
+        "Wait Time Status", [Wait Time Status],
+        "Target Abandonment rate", [Target Abandonment rate],
+        "Baseline Avg Speed of Answer", [Baseline Avg Speed of Answer],
+        "Current Avg Speed of Answer", [Current Avg Speed of Answer],
+        "Wait Time Improvement %", [Wait Time Improvement %],
+        "Baseline Abandonment Rate", [Baseline Abandonment Rate],
+        "Current Abandonment Rate", [Current Abandonment Rate],
+        "Highest Volume Topic", [Highest Volume Topic],
+        "Highest Volume Topic Calls", [Highest Volume Topic Calls],
+        "Lowest Resolution Topic", [Lowest Resolution Topic],
+        "Lowest Resolution Topic Rate", [Lowest Resolution Topic Rate],
+        "Highest Satisfaction Topic", [Highest Satisfaction Topic],
+        "Highest Satisfaction Topic Value", [Highest Satisfaction Topic Value]
+    )
